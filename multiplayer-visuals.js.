@@ -1,0 +1,361 @@
+// ============================================
+// MIRACULOUS : L'OMBRE DE PARIS
+// AFFICHAGE DES JOUEURS MULTIJOUEURS EN 3D
+// Fichier : multiplayer-visuals.js
+// Partie 1/2
+// ============================================
+
+export function createMultiplayerVisuals(THREE, scene) {
+
+  // ==========================================
+  // DONNÉES DES JOUEURS DISTANTS
+  // ==========================================
+
+  const remotePlayers = new Map();
+
+  // Couleurs des personnages
+  const heroColors = {
+    ladybug: 0xe52b43,
+    "chat-noir": 0x222222,
+    "rena-rouge": 0xed762d,
+    carapace: 0x258c48,
+    "queen-bee": 0xf2c52b,
+    vesperia: 0xf5d12e,
+    ryuko: 0xc62828,
+    pegasus: 0x4b55bd,
+    bunnyx: 0x55b9e8,
+    "king-monkey": 0xe7bb25,
+    "purple-tigress": 0x9b43a8,
+    pigella: 0xed83bb,
+    minotaurox: 0xa77a4b,
+    caprikid: 0xe5a0ca,
+    "rooster-bold": 0xd49a36,
+    "miss-hound": 0xa66b42,
+    polymouse: 0xd7a3d8,
+    argos: 0x344d85,
+    papillon: 0x54246f,
+    "papillon-ombre": 0x171326
+  };
+
+  // ==========================================
+  // CRÉATION DU PERSONNAGE 3D
+  // ==========================================
+
+  function createCharacter(player) {
+
+    const group = new THREE.Group();
+
+    const color =
+      heroColors[player.role] || 0x55aaff;
+
+    // Matériau du corps
+    const bodyMaterial =
+      new THREE.MeshStandardMaterial({
+        color,
+        roughness: 0.65
+      });
+
+    // Corps
+    const body = new THREE.Mesh(
+      new THREE.CapsuleGeometry(0.35, 0.7, 4, 8),
+      bodyMaterial
+    );
+
+    body.position.y = 0.85;
+    body.name = "playerBody";
+
+    group.add(body);
+
+    // Tête
+    const head = new THREE.Mesh(
+      new THREE.SphereGeometry(0.28, 16, 16),
+      new THREE.MeshStandardMaterial({
+        color: 0xffd2b0,
+        roughness: 0.8
+      })
+    );
+
+    head.position.y = 1.55;
+    head.name = "playerHead";
+
+    group.add(head);
+
+    // Petit marqueur au-dessus du personnage
+    const marker = new THREE.Mesh(
+      new THREE.SphereGeometry(0.08, 12, 12),
+      new THREE.MeshBasicMaterial({
+        color: 0xffffff
+      })
+    );
+
+    marker.position.y = 2.05;
+    marker.name = "playerMarker";
+
+    group.add(marker);
+
+    // Informations du joueur
+    group.userData.playerId = player.id;
+    group.userData.playerName = player.name;
+    group.userData.role = player.role;
+    group.userData.transformed = Boolean(
+      player.transformed
+    );
+
+    // Position initiale
+    if (player.position) {
+      group.position.set(
+        player.position.x || 0,
+        player.position.y || 0,
+        player.position.z || 0
+      );
+    }
+
+    scene.add(group);
+
+    return group;
+  }
+
+  // ==========================================
+  // AJOUTER UN JOUEUR DISTANT
+  // ==========================================
+
+  function addRemotePlayer(player) {
+
+    if (!player || !player.id) return;
+
+    if (remotePlayers.has(player.id)) return;
+
+    const character = createCharacter(player);
+
+    remotePlayers.set(player.id, {
+      object: character,
+      targetPosition: new THREE.Vector3(
+        character.position.x,
+        character.position.y,
+        character.position.z
+      )
+    });
+  }
+
+  // ==========================================
+  // DÉPLACEMENT D'UN JOUEUR DISTANT
+  // ==========================================
+
+  function moveRemotePlayer(playerId, position) {
+
+    const player = remotePlayers.get(playerId);
+
+    if (!player || !position) return;
+
+    if (
+      !Number.isFinite(position.x) ||
+      !Number.isFinite(position.y) ||
+      !Number.isFinite(position.z)
+    ) {
+      return;
+    }
+
+    player.targetPosition.set(
+      position.x,
+      position.y,
+      position.z
+    );
+  }
+
+  // ==========================================
+  // SUPPRIMER UN JOUEUR
+  // ==========================================
+
+  function removeRemotePlayer(playerId) {
+
+    const player = remotePlayers.get(playerId);
+
+    if (!player) return;
+
+    scene.remove(player.object);
+
+    player.object.traverse(object => {
+
+      if (object.geometry) {
+        object.geometry.dispose();
+      }
+
+      if (object.material) {
+
+        if (Array.isArray(object.material)) {
+          object.material.forEach(material => {
+            material.dispose();
+          });
+        } else {
+          object.material.dispose();
+        }
+      }
+    });
+
+    remotePlayers.delete(playerId);
+  }
+
+  // ==========================================
+  // ANIMATION DES DÉPLACEMENTS
+  // ==========================================
+
+  function update(delta = 0.016) {
+
+    remotePlayers.forEach(player => {
+
+      player.object.position.lerp(
+        player.targetPosition,
+        Math.min(1, delta * 8)
+      );
+
+    });
+  }
+
+  // ==========================================
+  // LA PARTIE 2 CONTINUE ICI
+  // ========================================  // ==========================================
+  // CHANGER L'APPARENCE SELON LE HÉROS
+  // ==========================================
+
+  function updateRemotePlayerRole(playerId, newRole) {
+
+    const player = remotePlayers.get(playerId);
+
+    if (!player) return;
+
+    const color = heroColors[newRole] || 0x55aaff;
+
+    player.object.traverse(object => {
+
+      if (
+        object.isMesh &&
+        object.name === "playerBody"
+      ) {
+        object.material.color.setHex(color);
+      }
+
+    });
+
+    player.object.userData.role = newRole;
+  }
+
+  // ==========================================
+  // TRANSFORMATION DU JOUEUR
+  // ==========================================
+
+  function setRemotePlayerTransformed(
+    playerId,
+    transformed
+  ) {
+
+    const player = remotePlayers.get(playerId);
+
+    if (!player) return;
+
+    player.object.userData.transformed =
+      Boolean(transformed);
+
+    const scale = transformed ? 1.08 : 1;
+
+    player.object.scale.set(
+      scale,
+      scale,
+      scale
+    );
+  }
+
+  // ==========================================
+  // MODIFIER LE NOM DU JOUEUR
+  // ==========================================
+
+  function updateRemotePlayerName(playerId, newName) {
+
+    const player = remotePlayers.get(playerId);
+
+    if (!player || typeof newName !== "string") {
+      return;
+    }
+
+    player.object.userData.playerName =
+      newName.slice(0, 20);
+  }
+
+  // ==========================================
+  // SYNCHRONISER LES JOUEURS CONNECTÉS
+  // ==========================================
+
+  function syncInitialPlayers(players) {
+
+    if (!Array.isArray(players)) return;
+
+    players.forEach(player => {
+
+      if (!player || !player.id) return;
+
+      if (!remotePlayers.has(player.id)) {
+        addRemotePlayer(player);
+      }
+
+      if (player.position) {
+        moveRemotePlayer(
+          player.id,
+          player.position
+        );
+      }
+
+      if (player.role) {
+        updateRemotePlayerRole(
+          player.id,
+          player.role
+        );
+      }
+
+      if (player.transformed !== undefined) {
+        setRemotePlayerTransformed(
+          player.id,
+          player.transformed
+        );
+      }
+
+      if (player.name) {
+        updateRemotePlayerName(
+          player.id,
+          player.name
+        );
+      }
+
+    });
+  }
+
+  // ==========================================
+  // NETTOYER TOUS LES JOUEURS
+  // ==========================================
+
+  function clearRemotePlayers() {
+
+    const playerIds = Array.from(
+      remotePlayers.keys()
+    );
+
+    playerIds.forEach(playerId => {
+      removeRemotePlayer(playerId);
+    });
+  }
+
+  // ==========================================
+  // EXPORT DES FONCTIONS
+  // ==========================================
+
+  return {
+    addRemotePlayer,
+    moveRemotePlayer,
+    removeRemotePlayer,
+    update,
+    updateRemotePlayerRole,
+    setRemotePlayerTransformed,
+    updateRemotePlayerName,
+    syncInitialPlayers,
+    clearRemotePlayers,
+    remotePlayers
+  };
+}
